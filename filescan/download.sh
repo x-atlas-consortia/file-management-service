@@ -12,7 +12,13 @@ fi
 
 RELEASE_TAG=$1
 
-rm -f filescan
+OUTPUT_DIR="bin"
+OUTPUT_FILE="$OUTPUT_DIR/filescan"
+
+# Make sure the output directory exists before downloading
+mkdir -p "$OUTPUT_DIR"
+
+rm -f "$OUTPUT_FILE"
 
 # Fetch release info from GitHub API
 TAG_JSON=$(curl -L \
@@ -28,11 +34,11 @@ ASSET_DIGEST=$(echo "$TAG_JSON" | jq -r '.assets[0].digest')
 curl -L \
   -H "Authorization: Bearer $TOKEN" \
   -H "Accept: application/octet-stream" \
-  -o filescan \
+  -o "$OUTPUT_FILE" \
   "$ASSET_URL"
 
 # Calculate and compare checksum
-DOWNLOADED_SHA256=$(sha256sum filescan | awk '{print $1}')
+DOWNLOADED_SHA256=$(sha256sum "$OUTPUT_FILE" | awk '{print $1}')
 EXPECTED_SHA256=${ASSET_DIGEST#sha256:}
 
 if [[ "$DOWNLOADED_SHA256" == "$EXPECTED_SHA256" ]]; then
@@ -44,4 +50,4 @@ else
     exit 1
 fi
 
-chmod +x filescan
+chmod +x "$OUTPUT_FILE"
