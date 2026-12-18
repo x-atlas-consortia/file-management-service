@@ -21,6 +21,7 @@ type Config struct {
 	PrunableFilepaths []string
 	Walkers           int
 	Processors        int
+	DatabaseBatchSize int
 }
 
 // LoadConfig reads and validates the ini file at path.
@@ -32,10 +33,11 @@ func LoadConfig(path string) (*Config, error) {
 
 	base := filepath.Base(path)
 	cfg := &Config{
-		Name:         strings.TrimSuffix(base, filepath.Ext(base)),
-		LogDirectory: "./logs",
-		Walkers:      4,
-		Processors:   4,
+		Name:              strings.TrimSuffix(base, filepath.Ext(base)),
+		LogDirectory:      "./logs",
+		Walkers:           4,
+		Processors:        4,
+		DatabaseBatchSize: 10000,
 	}
 
 	// Datebase file path
@@ -78,6 +80,13 @@ func LoadConfig(path string) (*Config, error) {
 	if v, ok := values["PROCESSORS"]; ok {
 		if cfg.Processors, err = strconv.Atoi(v); err != nil || cfg.Processors < 1 {
 			return nil, errors.New("PROCESSORS must be an integer of at least 1")
+		}
+	}
+
+	// Number of records per database batch
+	if v, ok := values["DATABASE_BATCH_SIZE"]; ok {
+		if cfg.DatabaseBatchSize, err = strconv.Atoi(v); err != nil || cfg.DatabaseBatchSize < 1 {
+			return nil, errors.New("DATABASE_BATCH_SIZE must be an integer of at least 1")
 		}
 	}
 

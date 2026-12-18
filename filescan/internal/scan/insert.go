@@ -12,8 +12,6 @@ import (
 	"github.com/x-atlas-consortia/file-management-service/internal/database"
 )
 
-const databaseBatchSize = 10000
-
 // databaseWorkerResult reports counts from databaseFileInsertWorker's run.
 type databaseWorkerResult struct {
 	FilesInserted int // new paths
@@ -23,7 +21,7 @@ type databaseWorkerResult struct {
 
 // databaseFileInsertWorker handles inserting file records and walked paths into the database in batches, then, once
 // both channels are drained, detects and marks files deleted under the given directories.
-func databaseFileInsertWorker(ctx context.Context, logger *slog.Logger, dbPath string, directories []string, fileInsertCh <-chan database.InsertFileItem, walkedPathCh <-chan string, dbInitialized chan<- error) databaseWorkerResult {
+func databaseFileInsertWorker(ctx context.Context, logger *slog.Logger, dbPath string, batchSize int, directories []string, fileInsertCh <-chan database.InsertFileItem, walkedPathCh <-chan string, dbInitialized chan<- error) databaseWorkerResult {
 	workerLogger := logger.With(slog.String("worker", "database_file_insert"))
 
 	// Write mode database
@@ -43,8 +41,8 @@ func databaseFileInsertWorker(ctx context.Context, logger *slog.Logger, dbPath s
 	dbInitialized <- nil
 	workerLogger.Info("Database created and ready for use")
 
-	fileBatch := make([]database.InsertFileItem, 0, databaseBatchSize)
-	walkedBatch := make([]string, 0, databaseBatchSize)
+	fileBatch := make([]database.InsertFileItem, 0, batchSize)
+	walkedBatch := make([]string, 0, batchSize)
 	totalInserted := 0
 	totalModified := 0
 
@@ -97,7 +95,7 @@ loop:
 				continue
 			}
 			fileBatch = append(fileBatch, item)
-			if len(fileBatch) >= databaseBatchSize {
+			if len(fileBatch) >= batchSize {
 				flushFiles()
 			}
 
@@ -108,7 +106,7 @@ loop:
 				continue
 			}
 			walkedBatch = append(walkedBatch, path)
-			if len(walkedBatch) >= databaseBatchSize {
+			if len(walkedBatch) >= batchSize {
 				flushWalkedPaths()
 			}
 
@@ -126,7 +124,7 @@ loop:
 	if cancelled {
 		workerLogger.Warn("Backup cancelled before completion, skipping deletion detection")
 	} else {
-		deleted, err := markDeletedFiles(ctx, db, directories)
+		deleted, err := markDeletedFiles(ctx, db, directories, batchSize)
 		deletedCount = deleted
 		if err != nil {
 			workerLogger.Error("Error marking deleted files", slog.String("error", err.Error()))
@@ -142,7 +140,7 @@ loop:
 
 // markDeletedFiles marks, in chunks, paths under the given directories that were previously known but weren't seen
 // during the current walk. It returns how many were marked.
-func markDeletedFiles(ctx context.Context, db *database.Database, directories []string) (int, error) {
+func markDeletedFiles(ctx context.Context, db *database.Database, directories []string, batchSize int) (int, error) {
 	deletedAt := time.Now().UTC().Unix()
 	total := 0
 	for _, dir := range directories {
@@ -153,7 +151,7 @@ func markDeletedFiles(ctx context.Context, db *database.Database, directories []
 
 		after := ""
 		for {
-			paths, err := db.GetDeletedPaths(ctx, prefix, after, databaseBatchSize)
+			paths, err := db.GetDeletedPaths(ctx, prefix, after, batchSize)
 			if err != nil {
 				return total, fmt.Errorf("error querying deleted paths under %q: %w", dir, err)
 			}
