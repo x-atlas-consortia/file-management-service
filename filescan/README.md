@@ -40,9 +40,10 @@ PRUNABLE_FILEPATHS = ['*.zarr/', '*.tmp']
 LOG_DIRECTORY = ./logs
 WALKERS = 4
 PROCESSORS = 4
+DATABASE_BATCH_SIZE = 10000
 ```
 
-`DATABASE_FILEPATH` and `DIRECTORIES` are required. `PRUNABLE_FILEPATHS` entries are matched against both an entry's name and its full path using Go's `filepath.Match` glob syntax; a trailing slash limits a pattern to directories. `WALKERS` and `PROCESSORS` default to 4 and must be at least 1. Walkers enumerate directories; processors hash new or changed files.
+`DATABASE_FILEPATH` and `DIRECTORIES` are required. `PRUNABLE_FILEPATHS` entries are matched against both an entry's name and its full path using Go's `filepath.Match` glob syntax; a trailing slash limits a pattern to directories. `WALKERS` and `PROCESSORS` default to 4 and must be at least 1. Walkers enumerate directories; processors hash new or changed files. `DATABASE_BATCH_SIZE` (default 10000, must be at least 1) is the number of records written to the database per batch; it also sets the page size used when marking deleted files.
 
 ```sh
 ./bin/filescan --config ./filescan.ini --log-level debug scan start

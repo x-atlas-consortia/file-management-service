@@ -33,7 +33,8 @@ func Start(ctx context.Context, logLevel slog.Leveler, cfg *core.Config) error {
 		slog.Int("directories", len(directories)),
 		slog.Int("walkers", walkers),
 		slog.Int("processors", processors),
-		slog.String("database", dbPath))
+		slog.String("database", dbPath),
+		slog.Int("database_batch_size", cfg.DatabaseBatchSize))
 
 	// Setup channels and wait group for database insert worker
 	fileInsertCh := make(chan database.InsertFileItem, 1000)
@@ -44,7 +45,7 @@ func Start(ctx context.Context, logLevel slog.Leveler, cfg *core.Config) error {
 
 	// Create database insert file worker
 	dbInsertWg.Go(func() {
-		result := databaseFileInsertWorker(ctx, logger, dbPath, directories, fileInsertCh, walkedPathCh, dbReady)
+		result := databaseFileInsertWorker(ctx, logger, dbPath, cfg.DatabaseBatchSize, directories, fileInsertCh, walkedPathCh, dbReady)
 		dbResultCh <- result
 		close(dbResultCh)
 	})
